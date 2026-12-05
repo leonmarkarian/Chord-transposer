@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord Transposer</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#121212">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a worship-band set list tool — quick, clear, made for a phone at rehearsal.
+   IDEA: a stack of song cards on a music stand, every chord marked with a highlighter.
+   PICTURE: the song cards themselves — title, key switch, transposed chords lit up.
+   COLOUR and TYPE: white paper, ink black, highlighter yellow, hot red for actions; Archivo + JetBrains Mono.
+   LAYOUT: one column — paste box, then one card per song, then Copy all. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--panel:light-dark(#f4f4f1,#1b1c20);--ink:light-dark(#121212,#f1f0ea);--mute:light-dark(#5d5d58,#a5a39a);--line:light-dark(#dcdbd4,#34353b);--hi:light-dark(#fff07a,#5b5214);--hiInk:light-dark(#121212,#fff6b0);--acc:#ff3d2e;--accInk:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:820px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,14px) 60px}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+h1{font-size:clamp(30px,7vw,46px);line-height:1.05;margin:0 0 6px;font-weight:900;letter-spacing:-.02em;text-wrap:balance}
+h1 span{background:var(--hi);color:var(--hiInk);padding:0 .12em;border-radius:4px}
+.lead{margin:0 0 18px;color:var(--mute)}
+.paste{border:3px dashed var(--acc);border-radius:18px;padding:12px;background:var(--panel)}
+.paste textarea{width:100%;min-height:200px;border:0;border-radius:12px;padding:12px;background:var(--bg);font:15px/1.5 'JetBrains Mono',monospace;resize:vertical}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.btn{height:44px;padding:0 16px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-weight:700;font-size:15px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.msg{font-size:14px;font-weight:600;color:var(--acc);min-height:20px;margin-top:8px}
+</style>
+<h1>Change the <span>key</span> of every song</h1>
+<p class="lead">Paste your set list. Each song gets its own card — pick the new key and the chords change instantly.</p>
+<div class="paste">
+<textarea id="src" spellcheck="false" placeholder="Paste your songs and chords here…&#10;&#10;▪️Song name&#10;Am/E7/E/Am&#10;Dm/Am/E/Am" aria-label="Paste your songs and chords"></textarea>
+<div class="row"><button class="btn" id="demo" type="button">Load example</button><button class="btn" id="clear" type="button">Clear</button></div>
+</div>
+<div class="msg" id="msg" role="status"></div>
+
+<style>
+.all{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin:22px 0 12px;padding:12px 14px;border-radius:14px;background:var(--ink);color:var(--bg)}
+.all b{font-size:16px}
+.all .btn{background:transparent;border-color:color-mix(in srgb,var(--bg) 40%,transparent);color:var(--bg)}
+.all .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg{display:inline-flex;border-radius:10px;overflow:hidden;border:2px solid color-mix(in srgb,var(--bg) 40%,transparent)}
+.seg button{height:40px;padding:0 12px;border:0;background:transparent;color:var(--bg);font-weight:700}
+.seg button.on{background:var(--bg);color:var(--ink)}
+.card{border:2px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
+.card h2{font-size:19px;margin:0 0 10px;line-height:1.25;overflow-wrap:anywhere}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
+.ctl label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:2px}
+.ctl select{height:44px;border:2px solid var(--ink);border-radius:12px;padding:0 10px;background:var(--bg);font-size:17px;font-weight:700;min-width:96px}
+.ctl select.from{border-color:var(--line);font-weight:500}
+.arrow{font-size:22px;font-weight:900;padding-top:14px}
+.nudge{display:flex;gap:6px;padding-top:16px}
+.nudge button{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font-size:20px;font-weight:800}
+.capo{font-size:13px;color:var(--mute);width:100%}
+.card pre{margin:0;padding:12px;border-radius:12px;background:var(--panel);font:15px/1.6 'JetBrains Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.c{background:var(--hi);color:var(--hiInk);font-weight:700;border-radius:3px;padding:0 1px}
+.head{color:var(--mute);font-size:14px;margin:0 0 12px;white-space:pre-wrap}
+.empty{color:var(--mute);text-align:center;padding:24px 10px;border:2px dashed var(--line);border-radius:18px}
+.foot{display:flex;justify-content:flex-end;margin-top:6px}
+</style>
+<div id="allBar" class="all" hidden>
+<b id="count"></b>
+<div class="row" style="margin:0">
+<span style="font-size:14px">All songs</span>
+<button class="btn" type="button" id="allDn" aria-label="All songs down a semitone">−1</button>
+<button class="btn" type="button" id="allUp" aria-label="All songs up a semitone">+1</button>
+<div class="seg" role="group" aria-label="Sharps or flats"><button type="button" data-sp="auto">Auto</button><button type="button" data-sp="sharp">♯</button><button type="button" data-sp="flat">♭</button></div>
+</div>
+</div>
+<div id="songs"><div class="empty">Your songs will show up here after you paste.</div></div>
+<div class="foot" id="foot" hidden><button class="btn pri" type="button" id="copy">Copy all transposed</button></div>
+<textarea id="outTxt" readonly hidden style="width:100%;min-height:200px;margin-top:10px;border:2px solid var(--ink);border-radius:12px;padding:12px;font:14px/1.5 'JetBrains Mono',monospace;background:var(--bg)"></textarea>
+</div>
+
+<script>
+{
+const SH=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const FL=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
+const SSH=['Do','Do#','Re','Re#','Mi','Fa','Fa#','Sol','Sol#','La','La#','Si'];
+const SFL=['Do','Reb','Re','Mib','Mi','Fa','Solb','Sol','Lab','La','Sib','Si'];
+const MAJN=['C','Db','D','Eb','E','F','F#','G','Ab','A','Bb','B'];
+const MINN=['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'];
+const FLAT_MAJ=new Set([1,3,5,8,10]),FLAT_MIN=new Set([0,2,3,5,7,10]);
+const BASE={C:0,D:2,E:4,F:5,G:7,A:9,B:11},SOL={do:0,re:2,'ré':2,mi:4,fa:5,sol:7,la:9,si:11,ti:11};
+const SAMPLE=`Sunday
+▪️kichme arev (Am)
+Gm/Cm6/D7/Gm7/D#/Cm7/D#-D/Gm
+V.
+Gm/Cm/D#-D/Gm/Gm/Cm/D#-D/Gm
+
+▪️Hisusi sere medz e ansahman
+Verse
+Am/E7/E/Am
+Dm/Am/E/Am
+
+Chorus
+Dm/Am/E/Am
+
+▪️Kone vokhch parke
+V1.
+Em/C-Bm7-Em
+Chorus
+Em/C/D/G-D-Em
+Em/C-Bm-Em
+
+▪️ Ամէն լեզու(G)
+Bb/Bb/F/F/C/C/F/F-F7
+F/F/A7/Dm/A#/F(A)-Dm/C/F`;
+
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const acc=(p,a)=>(p+(a==='#'||a==='♯'?1:a==='b'||a==='♭'?-1:0)+12)%12;
+const SUF=/^(?:maj|min|dim|aug|sus|add|alt|no|omit|m|M|\+|°|ø|o|Δ|\d{1,2}|[#b♯♭]\d{1,2}|\((?:[#b♯♭]?\d{1,2}|add\d+|sus\d?)\))*$/;
+const SOLRE=/^(Do|Ré|Re|Mi|Fa|Sol|La|Si|Ti|DO|RE|RÉ|MI|FA|SOL|LA|SI)([#b♯♭]?)(.*)$/;
+
+// one chord, optionally with bass in brackets: F(A)
+function parse(t){
+  let bass=null,bb='';
+  const pb=t.match(/^(.+?)\(([A-G][#b♯♭]?)\)$/);
+  if(pb){t=pb[1];bass=acc(BASE[pb[2][0]],pb[2].slice(1));bb='()'}
+  let m=t.match(SOLRE);
+  if(m&&SUF.test(m[3]))return{pc:acc(SOL[m[1].toLowerCase()],m[2]),suf:m[3],sol:true,bass,bb};
+  m=t.match(/^([A-G])([#b♯♭]?)(.*)$/);
+  if(m&&SUF.test(m[3]))return{pc:acc(BASE[m[1]],m[2]),suf:m[3],sol:false,bass,bb};
+  return null;
+}
+const qual=s=>/^(dim|°|o(?!m))/.test(s)?'d':/^(m(?!aj)|min)/.test(s)?'m':'M';
+const SEP=/([\/\-–—|,\s]+)/;
+const DECOR=/^(\(?x\d+\)?|\d+x|N\.?C\.?|%|:|\.)$/i;
+// returns chord tokens of a line if it is a chord line, else null
+function chordLine(line){
+  if(!line.trim())return null;
+  const parts=line.split(SEP);let n=0;
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i];
+    if(i%2||!p)continue;
+    const core=p.replace(/^[(\[]+/,'').replace(/[)\].:]+$/,'');
+    if(DECOR.test(p))continue;
+    if(parse(p)||parse(core))n++;else return null;
+  }
+  return n?parts:null;
+}
+function isTitle(line){return /^\s*(▪|▫|◾|◽|■|□|•|●|◆|★|☆|✦|✧|♪|♫|🎵|🎶|\*|#)/u.test(line)}
+
+function detectKey(chords){
+  if(!chords.length)return{pc:0,minor:false};
+  const MAJ=[[0,'M'],[2,'m'],[4,'m'],[5,'M'],[7,'M'],[9,'m'],[11,'d']];
+  const MIN=[[0,'m'],[2,'d'],[3,'M'],[5,'m'],[7,'m'],[7,'M'],[8,'M'],[10,'M']];
+  let best=null;
+  for(let k=0;k<24;k++){
+    const pc=k%12,minor=k>=12,deg=minor?MIN:MAJ;let s=0;
+    for(const c of chords){
+      const iv=(c.pc-pc+12)%12,q=qual(c.suf);
+      if(deg.some(([d,dq])=>d===iv&&dq===q))s+=1;else if(deg.some(([d])=>d===iv))s+=.3;
+    }
+    const tq=minor?'m':'M',f=chords[0],l=chords[chords.length-1];
+    if(f.pc===pc&&qual(f.suf)===tq)s+=1.5;
+    if(l.pc===pc&&qual(l.suf)===tq)s+=2.5;
+    if(!best||s>best.s)best={s,pc,minor};
+  }
+  return best;
+}
+
+let songs=[],head=[],sp='auto';
+function split(text){
+  const lines=text.replace(/\r/g,'').split('\n');
+  const out=[];let cur=null;const pre=[];
+  const anyTitle=lines.some(isTitle);
+  const LABEL=/^\s*(verse|chorus|bridge|intro|outro|pre-?chorus|refrain|tag|ending|interlude|v|c|b|mp|pc|r)\s*\d*\s*[.:]?\s*$|^\s*\S{1,4}[.:]\s*$/i;
+  if(!anyTitle){
+    const i=lines.findIndex(l=>l.trim());
+    if(i>=0&&!chordLine(lines[i])&&!LABEL.test(lines[i])){cur={title:lines[i].trim(),lines:[]};out.push(cur);lines.splice(i,1)}
+  }
+  for(const line of lines){
+    if(anyTitle&&isTitle(line)){cur={title:line.trim(),lines:[]};out.push(cur);continue}
+    if(!cur){
+      if(!anyTitle){cur={title:'',lines:[]};out.push(cur)}
+      else{pre.push(line);continue}
+    }
+    cur.lines.push(line);
+  }
+  return{pre,out};
+}
+function analyse(s){
+  const chords=[];
+  for(const l of s.lines){const p=chordLine(l);if(p)p.forEach((t,i)=>{if(i%2)return;const c=parse(t)||parse(t.replace(/^[(\[]+/,'').replace(/[)\].:]+$/,''));if(c)chords.push(c)})}
+  s.chords=chords;s.from=detectKey(chords);
+}
+function flatsFor(pc,minor){if(sp!=='auto')return sp==='flat';if(pc===6)return false;return minor?FLAT_MIN.has(pc):FLAT_MAJ.has(pc)}
+function nm(pc,sol,fl){return (sol?(fl?SFL:SSH):(fl?FL:SH))[pc]}
+function trChord(c,n,fl){
+  const r=nm((c.pc+n)%12,c.sol,fl)+c.suf;
+  return c.bass===null?r:r+'('+nm((c.bass+n)%12,false,fl)+')';
+}
+function trToken(p,n,fl){
+  let c=parse(p);if(c)return'<span class="c">'+esc(trChord(c,n,fl))+'</span>';
+  const pre=p.match(/^[(\[]*/)[0],post=p.match(/[)\].:]*$/)[0],core=p.slice(pre.length,p.length-post.length);
+  c=parse(core);
+  return c?esc(pre)+'<span class="c">'+esc(trChord(c,n,fl))+'</span>'+esc(post):esc(p);
+}
+function trSong(s){
+  const n=(s.to-s.from.pc+12)%12,fl=flatsFor(s.to,s.from.minor);
+  return s.lines.map(l=>{const p=chordLine(l);return p?p.map((t,i)=>i%2?esc(t):trToken(t,n,fl)).join(''):esc(l)}).join('\n').replace(/^\n+|\n+$/g,'');
+}
+const kn=(pc,minor)=>minor?MINN[pc]+'m':MAJN[pc];
+
+function build(keep){
+  const {pre,out}=split($('src').value);
+  const old=songs;head=pre.filter(l=>l.trim());
+  songs=out.filter(s=>s.lines.some(l=>l.trim()));
+  songs.forEach((s,i)=>{analyse(s);const o=old[i];s.to=keep&&o&&o.title===s.title?(s.from.pc+((o.to-o.from.pc+12)%12))%12:s.from.pc});
+  const total=songs.reduce((a,s)=>a+s.chords.length,0);
+  if($('src').value.trim()&&!total)say('I couldn’t find chords. Write them like Am/E7/E/Am or C G Am F.');
+  else if(total&&!keep)say('Found '+songs.length+' song'+(songs.length>1?'s':'')+'. Pick a new key on each card.');
+  render();
+}
+function render(){
+  const valid=songs.filter(s=>s.chords.length);
+  $('allBar').hidden=$('foot').hidden=!valid.length;
+  $('count').textContent=valid.length+' song'+(valid.length===1?'':'s');
+  document.querySelectorAll('[data-sp]').forEach(b=>b.classList.toggle('on',b.dataset.sp===sp));
+  if(!valid.length){$('songs').innerHTML='<div class="empty">Your songs will show up here after you paste.</div>';return}
+  $('songs').innerHTML=(head.length?'<p class="head">'+esc(head.join('\n'))+'</p>':'')+songs.map((s,i)=>{
+    if(!s.chords.length)return'';
+    const n=(s.to-s.from.pc+12)%12,mi=s.from.minor;
+    const opts=sel=>Array.from({length:12},(_,k)=>`<option value="${k}"${k===sel?' selected':''}>${kn(k,mi)}</option>`).join('');
+    const fromOpts=Array.from({length:24},(_,k)=>`<option value="${k}"${k%12===s.from.pc&&(k>=12)===mi?' selected':''}>${kn(k%12,k>=12)}</option>`).join('');
+    return `<article class="card" data-i="${i}">
+<h2>${esc(s.title.replace(/^[^\p{L}\p{N}(]+/u,'')||'Your song')}</h2>
+<div class="ctl">
+<label>Original key<select class="from" data-act="from" aria-label="Original key">${fromOpts}</select></label>
+<span class="arrow" aria-hidden="true">→</span>
+<label>New key<select data-act="to" aria-label="New key">${opts(s.to)}</select></label>
+<div class="nudge"><button type="button" data-act="dn" aria-label="Down a semitone">−</button><button type="button" data-act="up" aria-label="Up a semitone">+</button></div>
+<div class="capo">${n===0?'Same as original':((n>6?n-12:n)>0?'+':'')+(n>6?n-12:n)+' semitones · or play the original shapes with capo '+n}</div>
+</div>
+<pre>${trSong(s)}</pre></article>`}).join('');
+}
+function plainAll(){
+  const strip=h=>h.replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&amp;/g,'&');
+  return [...head,...songs.map(s=>(s.title?s.title+'\n':'')+strip(trSong(s)))].join('\n\n');
+}
+let tm;function say(t){$('msg').textContent=t;clearTimeout(tm);tm=setTimeout(()=>$('msg').textContent='',7000)}
+
+let db;
+$('src').addEventListener('input',()=>{store.set('ct2-src',$('src').value);clearTimeout(db);db=setTimeout(()=>build(true),250)});
+$('demo').onclick=()=>{$('src').value=SAMPLE;store.set('ct2-src',SAMPLE);build(false)};
+$('clear').onclick=()=>{$('src').value='';store.set('ct2-src','');songs=[];render();$('src').focus()};
+$('songs').addEventListener('change',e=>{
+  const card=e.target.closest('.card');if(!card)return;const s=songs[+card.dataset.i];
+  if(e.target.dataset.act==='to')s.to=+e.target.value;
+  if(e.target.dataset.act==='from'){const v=+e.target.value,n=(s.to-s.from.pc+12)%12;s.from={pc:v%12,minor:v>=12};s.to=(s.from.pc+n)%12}
+  render();
+});
+$('songs').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;const s=songs[+b.closest('.card').dataset.i];
+  s.to=(s.to+(b.dataset.act==='up'?1:11))%12;render();
+});
+$('allUp').onclick=()=>{songs.forEach(s=>s.to=(s.to+1)%12);render()};
+$('allDn').onclick=()=>{songs.forEach(s=>s.to=(s.to+11)%12);render()};
+document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{sp=b.dataset.sp;render()});
+$('copy').onclick=async()=>{const t=plainAll();if(window.Android&&Android.copy){Android.copy(t);say('Copied all songs in their new keys.');return}try{await navigator.clipboard.writeText(t);say('Copied all songs in their new keys.')}catch(e){const o=$('outTxt');o.value=t;o.hidden=false;o.focus();o.select();say('Couldn’t copy automatically — long-press the box below and choose Copy.')}};
+
+const saved=store.get('ct2-src');
+if(saved){$('src').value=saved;build(false)}
+}
+</script>
+<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+</body>
+</html>
