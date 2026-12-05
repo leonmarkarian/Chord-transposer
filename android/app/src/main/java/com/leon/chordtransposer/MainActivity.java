@@ -15,7 +15,7 @@ import android.widget.Toast;
 
 public class MainActivity extends Activity {
     // The online version updates automatically whenever the website is updated
-    private static final String ONLINE_URL = "https://leonmarkarian.github.io/chord-transposer/";
+    private static final String ONLINE_URL = "https://leonmarkarian.github.io/Chord-transposer/";
     private static final String OFFLINE_URL = "file:///android_asset/index.html";
     private WebView web;
 
